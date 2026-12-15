@@ -223,5 +223,7 @@ else:
                 with st.expander("SQL used"):
                     st.code(a.sql, language="sql")
 
-st.caption("Built by Ammar Zuhair ·Python, DuckDB, Plotly, Streamlit · "
+st.caption("Data: Dubai Land Department via Dubai Data, under the Dubai Open Data Licence. "
+           "Not affiliated with or endorsed by DLD or the Government of Dubai.")
+st.caption("Built by Ammar Zuhair · Python, DuckDB, Plotly, Streamlit · "
            "[Source code](https://github.com/AmmarZuhairBatah/dubai-property-dashboard)")
