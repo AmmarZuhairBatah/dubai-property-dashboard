@@ -10,6 +10,8 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+import ask
+
 DATA = Path(__file__).parent / "data" / "sales.parquet"
 COLORS = {"Flat": "#257de0", "Villa": "#f47230"}            # fixed per entity, never by rank
 REG_COLORS = {"Off-Plan Properties": "#00b894", "Existing Properties": "#f2a600"}
@@ -172,5 +174,47 @@ with st.expander("Show the numbers (table view)"):
                            FROM sales WHERE {W} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3""", P),
                  width="stretch", hide_index=True)
 
-st.caption("Built by Ammar Zuhair · Python, DuckDB, Plotly, Streamlit · "
+# ---- Ask the data --------------------------------------------------------------
+st.divider()
+st.subheader("Ask the data")
+st.caption("Ask a question in plain English. An AI model (Groq) writes the SQL, the app checks it is read-only "
+           "and runs it on all 2023+ sales. The filters above do not apply here. Always check the SQL.")
+
+
+@st.cache_resource
+def ask_connection():
+    return ask.safe_connection(DATA)
+
+
+client = ask.get_client()
+if client is None:
+    st.info("Ask the data needs a free Groq API key: create one at https://console.groq.com/keys, "
+            "copy .env.example to .env, paste the key after GROQ_API_KEY=, then restart the app.")
+else:
+    examples = ["Which 5 areas had the highest median price per sq m for flats in 2025?",
+                "How did the median 2 bedroom flat price in Marsa Dubai change each year?",
+                "What share of villa sales were off-plan each year?"]
+    ex_cols = st.columns(len(examples))
+    for col, ex in zip(ex_cols, examples):
+        if col.button(ex, width="stretch"):
+            st.session_state["question"] = ex
+    with st.form("ask"):
+        question = st.text_input("Your question", key="question",
+                                 placeholder="e.g. What is the median price of a studio in Business Bay?")
+        submitted = st.form_submit_button("Ask")
+    if submitted and question.strip():
+        with st.spinner("Writing and running the query…"):
+            try:
+                a = ask.ask(question.strip(), ask_connection(), client)
+            except ask.UnsafeSQL as e:
+                st.error(f"Blocked: the generated query was not a safe read-only query ({e}). Try rephrasing.")
+            except Exception as e:  # noqa: BLE001  (network, quota or SQL errors)
+                st.error(f"Could not answer that: {e}")
+            else:
+                st.markdown(a.summary)
+                st.dataframe(a.data, width="stretch", hide_index=True)
+                with st.expander("SQL used"):
+                    st.code(a.sql, language="sql")
+
+st.caption("Built by Ammar Zuhair ·Python, DuckDB, Plotly, Streamlit · "
            "[Source code](https://github.com/AmmarZuhairBatah/dubai-property-dashboard)")
