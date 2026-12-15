@@ -186,10 +186,12 @@ def ask_connection():
     return ask.safe_connection(DATA)
 
 
+MAX_QUESTIONS = 10  # per visitor session, protects the free Groq quota
+
 client = ask.get_client()
 if client is None:
     st.info("Ask the data needs a free Groq API key: create one at https://console.groq.com/keys, "
-            "copy .env.example to .env, paste the key after GROQ_API_KEY=, then restart the app.")
+            "then put GROQ_API_KEY in .env (local) or in the app's Secrets (Streamlit Cloud) and restart.")
 else:
     examples = ["Which 5 areas had the highest median price per sq m for flats in 2025?",
                 "How did the median 2 bedroom flat price in Marsa Dubai change each year?",
@@ -202,14 +204,19 @@ else:
         question = st.text_input("Your question", key="question",
                                  placeholder="e.g. What is the median price of a studio in Business Bay?")
         submitted = st.form_submit_button("Ask")
-    if submitted and question.strip():
+    asked = st.session_state.setdefault("asked", 0)
+    if submitted and question.strip() and asked >= MAX_QUESTIONS:
+        st.info(f"You've asked {MAX_QUESTIONS} questions, the limit for one visit (it keeps the free AI quota "
+                "available for everyone). Please come back later to ask more.")
+    elif submitted and question.strip():
+        st.session_state["asked"] = asked + 1
         with st.spinner("Writing and running the query…"):
             try:
                 a = ask.ask(question.strip(), ask_connection(), client)
             except ask.UnsafeSQL as e:
                 st.error(f"Blocked: the generated query was not a safe read-only query ({e}). Try rephrasing.")
             except Exception as e:  # noqa: BLE001  (network, quota or SQL errors)
-                st.error(f"Could not answer that: {e}")
+                st.error(ask.friendly_error(e))
             else:
                 st.markdown(a.summary)
                 st.dataframe(a.data, width="stretch", hide_index=True)

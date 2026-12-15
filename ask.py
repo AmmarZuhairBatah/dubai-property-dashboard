@@ -123,6 +123,21 @@ def run_sql(con: duckdb.DuckDBPyConnection, sql: str) -> pd.DataFrame:
     return con.execute(f"SELECT * FROM ({sql}) AS q LIMIT {MAX_ROWS}").df()
 
 
+def friendly_error(err: Exception) -> str:
+    """Short message for visitors instead of a raw API or database error."""
+    text = str(err).lower()
+    name = type(err).__name__
+    if "per day" in text or "tokens per day" in text or "requests per day" in text:
+        return "The free AI quota for today is used up. Please try again tomorrow."
+    if name == "RateLimitError" or "rate limit" in text or "429" in text:
+        return "The AI service is busy right now. Please wait a minute and try again."
+    if name in {"APIConnectionError", "APITimeoutError"} or "timed out" in text:
+        return "Could not reach the AI service. Check the connection and try again."
+    if name in {"AuthenticationError", "PermissionDeniedError"} or "401" in text or "invalid api key" in text:
+        return "The AI service rejected the API key. The site owner needs to check GROQ_API_KEY."
+    return "I couldn't answer that one. Try rephrasing the question."
+
+
 def is_empty(df: pd.DataFrame) -> bool:
     """No rows, or only NULLs (e.g. median() over zero matching sales)."""
     return df.empty or bool(df.isna().all().all())
@@ -132,6 +147,12 @@ def get_client():
     """Groq client from GROQ_API_KEY in .env, or None if no key is set."""
     load_dotenv(ROOT / ".env")
     key = os.getenv("GROQ_API_KEY", "").strip()
+    if not key:  # Streamlit Community Cloud keeps it in st.secrets
+        try:
+            import streamlit as st
+            key = str(st.secrets.get("GROQ_API_KEY", "")).strip()
+        except Exception:  # noqa: BLE001  (no secrets file locally)
+            key = ""
     if not key or key == "your_key_here":
         return None
     from groq import Groq

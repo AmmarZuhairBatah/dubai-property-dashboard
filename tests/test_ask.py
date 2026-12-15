@@ -161,6 +161,19 @@ def test_prompt_lists_popular_area_names(con):
     assert "Dubai Marina -> 'Marsa Dubai'" in system and "Downtown Dubai -> 'Burj Khalifa'" in system
 
 
+@pytest.mark.parametrize("err, expected", [
+    (Exception("Rate limit reached for model ... on tokens per day (TPD): Limit 200000"), "quota for today"),
+    (type("RateLimitError", (Exception,), {})("Rate limit reached ... tokens per minute"), "busy"),
+    (type("APIConnectionError", (Exception,), {})("Connection error."), "Could not reach"),
+    (type("AuthenticationError", (Exception,), {})("Error code: 401 - Invalid API Key"), "rejected the API key"),
+    (duckdb.BinderException("Referenced column x not found"), "rephrasing"),
+])
+def test_friendly_error_messages(err, expected):
+    msg = ask.friendly_error(err)
+    assert expected in msg
+    assert "Traceback" not in msg and "200000" not in msg
+
+
 def test_ask_refuses_unsafe_sql(con):
     client = FakeClient(["```sql\nDROP TABLE sales\n```"])
     with pytest.raises(ask.UnsafeSQL):
