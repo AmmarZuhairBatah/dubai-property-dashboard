@@ -1,0 +1,17 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Raw downloads (large; rebuilt from the DLD site)
+data/raw/
+
+# Editors / OS
+.vscode/
+.DS_Store
+Thumbs.db

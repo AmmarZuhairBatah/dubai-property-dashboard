@@ -1,0 +1,8 @@
+pandas
+pyarrow
+duckdb
+plotly
+streamlit
+groq
+python-dotenv
+pytest
