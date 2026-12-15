@@ -30,7 +30,7 @@ Raw files are not stored in this repo. To rebuild, download the transactions CSV
    - Popular names are mapped to official DLD area names (for example Dubai Marina to Marsa Dubai, Downtown to Burj Khalifa).
    - If a query fails or returns no data, the model gets one automatic retry with the reason.
    - Rankings need at least 30 sales per group, and each visitor can ask up to 10 questions per session.
-   - 34 pytest tests cover the SQL guard, the locked connection, the retry logic and error messages, using a fake model (no API key needed).
+   - 48 pytest tests cover the SQL guard, the locked connection, the retry logic, error messages and the evaluation's scoring rules, using a fake model (no API key needed).
 
 ## Results
 From `results/business_questions.md`:
@@ -39,7 +39,21 @@ From `results/business_questions.md`:
 - The busiest areas in 2025 were Al Barsha South Fourth (Jumeirah Village Circle, 9.9% of sales), Business Bay (6.5%) and Wadi Al Safa 5 (6.1%).
 - In 2025 the median flat cost AED 0.71M for a studio, AED 1.25M for 1 bedroom and AED 2.3M for 2 bedrooms.
 
-"Ask the data" spot check: 3 of 3 test questions matched the same numbers computed directly with SQL (top 5 areas by price per sq m, off-plan villa sales per year, median 2-bedroom flat price in Dubai Marina). This is a spot check, not an accuracy score; there is no formal evaluation yet.
+### Assistant evaluation
+25 hand-written questions, each with reference SQL run on the data (`eval/questions.jsonl`), covering medians and averages by area, year, bedrooms, flat vs villa, off-plan share, counts, top-N rankings, year-over-year change, everyday area names and 2 questions the data cannot answer. `eval/run_eval.py` asks each one through the app's own `ask.ask()` and scores the result table (numbers within 1%, exact counts, top-N in order). Details: `eval/RESULTS.md` and `eval/results.csv`.
+- Run 1 (all 25 questions): 23/25 correct.
+- Run 2 (stopped by the Groq daily limit after 24 questions): 21/24 correct, 1.7 s and about 1,130 tokens per question on average.
+- Answers vary between runs, even at temperature 0.
+
+Known failures:
+- q05: asked for an average, the query computed a median and the summary called it the average.
+- q24: asked for rent, which is not in the data; it answered with the average sale price as "annual rent".
+- q21 (run 2 only): a blank project name was ranked in a top 5 of projects.
+
+Rerun (resumes from `eval/cache.jsonl`; delete it for a fresh run):
+```powershell
+cd C:\PROJECTS\dev\dubai-property-dashboard; .\.venv\Scripts\python.exe eval\run_eval.py; if ($LASTEXITCODE -eq 0) { "EVAL OK" } else { "EVAL FAILED" }
+```
 
 ## Tools
 Python, DuckDB (SQL), pandas, Plotly, Streamlit, Groq API, pytest.
