@@ -1,5 +1,7 @@
 # Dubai Property Market Dashboard
 
+[![tests](https://github.com/AmmarZuhairBatah/dubai-property-dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/AmmarZuhairBatah/dubai-property-dashboard/actions/workflows/tests.yml)
+
 Interactive dashboard of 573,088 Dubai residential sales (flats and villas, January 2023 to December 2026), with an "Ask the data" assistant that answers plain-English questions by writing read-only SQL.
 
 Live demo: https://dubai-property-az.streamlit.app
